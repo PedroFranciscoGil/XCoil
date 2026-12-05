@@ -19,6 +19,8 @@ PUBLIC_API = [
     ("xcoil.constraints.ordering", ["axis_from_boundary", "axis_from_modes", "axis_from_points", "rows", "report",
                                     "ordering_extra", "certify_ordering", "pair_names"]),
     ("xcoil.fixed.device_lm", ["build_solver", "build_batched_solver", "Extra", "make_monitor"]),
+    ("xcoil.post.surface", ["half_grid", "basis", "modes", "contravariant", "iota_lambda", "project"]),
+    ("xcoil.post.boozer", ["potential", "transform", "spectrum", "qs_split", "qs_vector"]),
 ]
 
 # the coil problem's settings (xcoil.homotopy.config.HConfig) read by solve_all / build_solver / certification;

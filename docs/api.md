@@ -83,3 +83,20 @@ that `solve_all` uses (`budget`: [reference.md](reference.md#solver-budget)); `b
 of one problem in one program; `Extra` adds your own constraint rows g(x) ≤ 0 (JAX functions of x). The problem
 object exposes `prob.F(x, 1.0)`, `prob.F_grad(x, 1.0)`, `prob.g(x, 1.0)`, `prob.g_jac(x, 1.0)` (objective and
 constraint rows at t = 1, the target boundary) and `prob.T` (its tables: `T.sym`, `T.cb`, `T.I0`).
+
+## A field on a magnetic surface: straight-field-line and Boozer angles
+
+`xcoil.post` reads a magnetic field on one surface, given as arrays at the points of a grid: the field `B` (S, 3) and
+the surface's tangents `xt`, `xp` (S, 3) in two angles `(theta, phi)` with the surface's stellarator symmetry. It
+does not depend on the coil problem.
+
+| function | result |
+|---|---|
+| `xcoil.post.surface.half_grid(nfp, ntheta, nphi)` | the grid of half a field period with trapezoid weights that integrate a stellarator-symmetric function over the whole torus |
+| `xcoil.post.surface.modes(mpol, ntor)`, `basis(grid, xm, xn)` | the stellarator-symmetric mode list and its cosines and sines at the grid's points |
+| `xcoil.post.surface.iota_lambda(bs, grid, Bt, Bp, nN)` | the rotational transform and the straight-field-line angle's `lambda` by least squares on the magnetic differential equation |
+| `xcoil.post.boozer.transform(bs, grid, B, xt, xp, nfp, helicity)` | the Boozer transform: `Bmn`, the Boozer angles and their Jacobian, `iota`, `G`, `I`, the quasi-symmetry residual `qs_res` and its residual vector `qs_vec`, and the covariant checks |
+| `xcoil.post.boozer.qs_split(Bmn, tot, helicity)`, `qs_vector(...)` | the share of the mean of `B^2` outside the quasi-symmetric harmonics, as a number and as a least-squares residual vector |
+
+The transform holds on a flux surface of a vacuum field and of a finite-pressure equilibrium (`I` nonzero). Every
+step has a fixed cost, so it can be mapped over surfaces with `jax.vmap` and differentiated.
