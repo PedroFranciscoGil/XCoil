@@ -1,5 +1,7 @@
 """The surface post-processing (xcoil.post): the half-period grid and its projections, the straight-field-line fit,
-and the Boozer transform on fields of a circular torus whose answers are known in closed form."""
+and the Boozer transform on fields of a circular torus whose answers are known in closed form. The harmonics kept
+(``nb = 4``) stay below the grid's resolution in ``phi`` (6 intervals of half a period resolve ``|n| < 12``): a
+harmonic at ``n = 12`` would alias ``n = 0``."""
 import jax.numpy as jnp
 import numpy as np
 
@@ -58,7 +60,7 @@ def test_transform_of_a_sheared_torus_field():
     iota0 = 0.37
     grid = sf.half_grid(NFP, 64, 6)
     bs = sf.basis(grid, *sf.modes(14, 2))
-    out = bz.transform(bs, grid, *_torus(grid, iota0), NFP, 0)
+    out = bz.transform(bs, grid, *_torus(grid, iota0), NFP, 0, mb=12, nb=4)
     I_exact = iota0 * G0 * A ** 2 * R0 / (R0 ** 2 - A ** 2) ** 1.5
     np.testing.assert_allclose(float(out["iota"]), iota0, rtol=1e-9)
     np.testing.assert_allclose(float(out["G"]), G0, rtol=1e-12)
@@ -79,7 +81,7 @@ def test_spectrum_of_a_toroidal_field():
     a``, with half of it for ``m = 0``."""
     grid = sf.half_grid(NFP, 64, 6)
     bs = sf.basis(grid, *sf.modes(14, 2))
-    out = bz.transform(bs, grid, *_torus(grid, 0.0), NFP, 0)
+    out = bz.transform(bs, grid, *_torus(grid, 0.0), NFP, 0, mb=12, nb=4)
     root = np.sqrt(R0 ** 2 - A ** 2)
     rho = (R0 - root) / A
     m = np.arange(9)
