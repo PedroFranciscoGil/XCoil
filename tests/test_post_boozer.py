@@ -110,3 +110,50 @@ def test_qs_split_and_vector():
         r0, s0 = bz.qs_split(jnp.asarray(Bmn), tot, 0)
         np.testing.assert_allclose(float(r0), 0.5 * 0.1 ** 2 / tot, rtol=1e-10)
         assert float(s0) == 0.0
+
+
+def test_grid_for_sizes():
+    """``4 mpol + 8`` points in ``theta`` and ``ntor + 6`` intervals over the half period, as powers of two, at least
+    64 and 16."""
+    for (mpol, ntor), want in (((12, 12), (64, 32)), ((16, 4), (128, 16)), ((2, 2), (64, 16)), ((14, 26), (64, 32)),
+                               ((15, 27), (128, 64))):
+        grid = sf.grid_for(3, mpol, ntor)
+        assert (grid.ntheta, grid.nphi) == want and grid.nfp == 3 and grid.half
+        ref = sf.half_grid(3, *want)
+        np.testing.assert_array_equal(np.asarray(grid.w), np.asarray(ref.w))
+
+
+def test_two_term_residual_of_an_axisymmetric_field():
+    """On the circular torus with ``B = (G0 / R^2) (iota0 x_theta + x_phi)``, ``|B|`` depends on ``theta`` alone and
+    the field lines are straight: the quasi-axisymmetric residual ``(M, N) = (1, 0)`` vanishes, and a helical one is
+    ``-N (T1 + I T2)`` more. The measures are the rms in units of ``B0^3`` and two vectors with the stated norms."""
+    grid = sf.half_grid(NFP, 32, 6)
+    iota0 = 0.37
+    B, xt, xp = _torus(grid, iota0)
+    th = np.asarray(grid.theta)
+    R = R0 + A * np.cos(th)
+    q = np.sqrt(iota0 ** 2 * A ** 2 + R ** 2)
+    modB = G0 * q / R ** 2
+    np.testing.assert_allclose(np.linalg.norm(np.asarray(B), axis=-1), modB, rtol=1e-13)
+    dmodB_dtheta = G0 * (1.0 / (R * q) - 2.0 * q / R ** 3) * (-A * np.sin(th))
+    # the tangential gradient: grad theta = x_theta / A^2
+    grad_modB = dmodB_dtheta[:, None] * np.asarray(xt) / A ** 2
+    N = np.cross(np.asarray(xp), np.asarray(xt))                     # outward on this torus
+    nN = np.linalg.norm(N, axis=-1)
+    Bt, Bp = sf.contravariant(B, xt, xp)
+    gpsi = np.abs(np.asarray(Bp)) * nN                               # |grad psi| in straight-field-line angles
+    sigma = -1.0                                                     # grad psi = -gpsi n for B^phi > 0 and n outward
+    T1, T2 = bz.two_term_parts(B, jnp.asarray(grad_modB), jnp.asarray(N / nN[:, None]), jnp.asarray(gpsi), sigma)
+    np.testing.assert_allclose(np.asarray(T1), G0 ** 2 / R ** 2 * dmodB_dtheta, rtol=1e-12, atol=1e-14)
+    np.testing.assert_allclose(np.asarray(T2), iota0 * G0 / R ** 2 * dmodB_dtheta, rtol=1e-12, atol=1e-14)
+    scale = float(np.max(np.abs(iota0 * np.asarray(T1))))
+    f_qa = np.asarray(bz.two_term(T1, T2, iota0, G0, 0.2, 1.0, 0.0))
+    assert np.max(np.abs(f_qa)) < 1e-12 * scale
+    f_qh = np.asarray(bz.two_term(T1, T2, iota0, G0, 0.2, 1.0, float(NFP)))
+    np.testing.assert_allclose(f_qh, -NFP * (np.asarray(T1) + 0.2 * np.asarray(T2)), rtol=1e-12, atol=1e-13 * scale)
+    w = np.asarray(grid.w) * nN / gpsi
+    B0 = float(np.sum(w * modB) / np.sum(w))
+    rms, vec, share = bz.two_term_measures(jnp.asarray(f_qh), jnp.asarray(w), jnp.asarray(modB), B0)
+    np.testing.assert_allclose(float(rms), np.sqrt(np.sum(w * f_qh ** 2) / np.sum(w)) / B0 ** 3, rtol=1e-12)
+    np.testing.assert_allclose(float(jnp.sum(vec * vec)), float(rms) ** 2, rtol=1e-12)
+    np.testing.assert_allclose(float(jnp.sum(share * share)), np.sum(w * f_qh ** 2 / modB ** 6) / np.sum(w), rtol=1e-12)

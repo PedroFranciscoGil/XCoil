@@ -91,6 +91,38 @@ def qs_vector(Bmn, tot, helicity, sign=1.0):
     return jnp.ravel(jnp.where(n == s * m, 0.0, jnp.sqrt(c / tot) * Bmn))
 
 
+def two_term_parts(B, grad_modB, direction, gpsi, sigma):
+    """The two derivatives of ``|B|`` that the two-term quasi-symmetry residual combines, at the points of a
+    surface: ``T1 = (B x grad psi) . grad|B|`` and ``T2 = B . grad|B|``. ``grad psi = sigma gpsi direction``, with
+    ``direction`` (S, 3) the unit vector across the surface, ``gpsi`` (S,) the size of the gradient of the toroidal
+    flux over ``2 pi`` and ``sigma`` its sign; ``grad_modB`` (S, 3) is the gradient of ``|B|``."""
+    T1 = sigma * gpsi * jnp.sum(jnp.cross(B, direction) * grad_modB, -1)
+    T2 = jnp.sum(B * grad_modB, -1)
+    return T1, T2
+
+
+def two_term(T1, T2, iota, G, I, M, N):  # noqa: E741
+    """The two-term quasi-symmetry residual at the points of a surface,
+
+        f = (M iota - N) (B x grad psi) . grad|B| - (M G + N I) B . grad|B|,
+
+    from :func:`two_term_parts`'s ``T1`` and ``T2``, the rotational transform and the covariant constants ``G`` and
+    ``I`` (the means of ``B . x_phi`` and ``B . x_theta``). It vanishes where ``|B|`` depends on the Boozer angles
+    through ``M theta_B - N phi_B`` alone: ``(M, N) = (1, 0)`` is quasi-axisymmetry, ``(1, +-nfp)`` quasi-helical
+    symmetry. The term with ``I`` is that of a surface with a net toroidal current inside."""
+    return (M * iota - N) * T1 - (M * G + N * I) * T2
+
+
+def two_term_measures(f, weight, modB, B0):
+    """Three measures of the two-term residual ``f`` (S,) with the flux-surface average's ``weight`` (S,)
+    (``dA / |grad psi|`` per point): its rms over the surface in units of ``B0^3``; the vector of its point values
+    whose squared norm is that rms squared; and the vector ``sqrt(weight / sum weight) f / |B|^3``, whose squared
+    norm is the flux-surface average of ``f^2 / |B|^6`` (the surface's share of a quasi-symmetry ratio residual)."""
+    total = jnp.sum(weight)
+    scale = jnp.sqrt(weight / total)
+    return jnp.sqrt(jnp.sum(weight * (f * f)) / total) / B0 ** 3, scale * f / B0 ** 3, scale * f / modB ** 3
+
+
 def transform(bs_, grid, B, xt, xp, nfp, helicity, mb=None, nb=None, reg=None, fit=None):
     """The Boozer transform of one surface from ``B`` and the tangents at the grid points of the surface basis
     ``bs_``, which also carries ``lambda`` and ``w~``. Returns a dict: ``Bmn`` (mb + 1, 2 nb + 1), ``valid`` (the angle

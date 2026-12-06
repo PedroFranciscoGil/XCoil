@@ -14,6 +14,7 @@ periodic ``lambda`` (a sine series) and the constant ``iota``, solved by least s
 """
 from __future__ import annotations
 
+import math
 from typing import NamedTuple
 
 import jax
@@ -54,6 +55,15 @@ def half_grid(nfp, ntheta, nphi):
     W = (nfp * dph * dth) * np.broadcast_to(c[:, None], P.shape)
     return Grid(jnp.asarray(T.ravel()), jnp.asarray(P.ravel()), jnp.asarray(W.ravel()), int(nphi), int(ntheta), int(nfp),
                 half=True)
+
+
+def grid_for(nfp, mpol, ntor):
+    """The :func:`half_grid` that resolves a surface with ``mpol`` x ``ntor`` modes: ``4 mpol + 8`` points in
+    ``theta`` and ``ntor + 6`` intervals over the half period, both rounded up to powers of two (at least 64 and
+    16)."""
+    ntheta = max(64, 1 << math.ceil(math.log2(4 * mpol + 8)))
+    nphi = max(16, 1 << math.ceil(math.log2(ntor + 6)))
+    return half_grid(nfp, ntheta, nphi)
 
 
 class Basis(NamedTuple):
