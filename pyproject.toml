@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "xcoil"
-version = "2.0.0"
+version = "2.1.0"
 description = "GPU coil optimization for stellarators: certified filament coils for a fixed plasma boundary, one device-resident JAX program"
 readme = "README.md"
 requires-python = ">=3.11"

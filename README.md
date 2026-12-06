@@ -19,7 +19,7 @@ pip install "xcoil @ git+https://github.com/PedroFranciscoGil/XCoil"
 ```
 
 That installs XCoil with `jax`, `numpy` and `scipy` for the CPU (Python 3.11+). Pin a release for reproducible runs
-(`...XCoil@v2.0.0`).
+(`...XCoil@v2.1.0`).
 
 | you want | install |
 |---|---|
